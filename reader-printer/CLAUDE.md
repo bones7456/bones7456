@@ -16,6 +16,7 @@ Electron 桌面应用，分为三个文件：
 2. JSDOM 构建虚拟 DOM
 3. **预处理**（在 Readability 之前）：
    - 移除正文周边的附属区块（术语表、相关阅读、推荐轮播、分享、订阅、评论、侧栏）：先用 `meta description` 或最长段落定位「正文锚点」，含锚点的元素一律不删
+   - 移除装饰性 SVG 图标（`aria-hidden` / `role=presentation` / 链接里的小图标）和视觉隐藏的读屏专用文本（`clip` 成 1px 的内联样式、`sr-only` 一类类名）
    - 解析 `<style>` 中的 CSS 类，将 `font-style:italic` / `font-weight:bold` 的元素包成 `<em>` / `<strong>`
    - 处理内联 `style` 属性的同类情形
    - `<blockquote>` 自动包 `<em>`
@@ -73,3 +74,4 @@ npm run build      # electron-builder 打包（Mac，x64 + arm64 DMG）
 | BBC | 正文整段丢失——11 个推荐卡片标题被子标题保护逻辑挤进同一个容器，反而把它撑成了 Readability 眼里的最佳候选 | 子标题保护跳过链接标题和导航/推荐区块里的标题，且一个段落只接收一个标题；灰色占位图在去重之前先删掉 |
 | snexplores.org | 提出来的是一整页名词解释——文末的 Power Words 术语表约 7900 字符，比 5500 字符的正文还长，被 Readability 当成了正文；它的 class `article-footer__power-words` 里带着 "article"，正好命中 Readability 的豁免规则，自带的 `unlikelyCandidates` 拦不住 | 预处理第一步就移除附属区块；文章 `<header>` 里的头图不再被当成导航图标滤掉 |
 | newsfilecorp.com（通稿分发页） | 正文配图跑到了文章最后——图片包在"点击查看大图"的 `<a>` 链接里，所在段落链接密度过高被 Readability 当噪音整段删掉；同时文末的 1x1 埋点图（`class="tracker"`, `src` 是 `api.*` 域名）被当成正文图片保留了下来 | 图片虽已在 `<p>` 内，但该段落链接密度过高时仍额外补一个锚点兜底，保住原始位置；`isValidContentImage` 与输出清理阶段都排除 `class` 含 track/pixel/beacon 或 `src` 以 `https://api.` 开头的埋点图 |
+| reuters.com | 一句话被截成三段，中间还多出 ", opens new tab"——正文段落是 `<div>` 而非 `<p>`，Readability 把它转成 `<p>` 时只并入 phrasing content，而它的白名单里没有 SVG，于是股票代码链接 `<a>(9988.HK)<svg 图标><span 视觉隐藏>, opens new tab</span></a>` 整个不算 phrasing，反把段落切断 | 预处理阶段先摘掉装饰性 SVG 图标和视觉隐藏文本，`<a>` 恢复成 phrasing content，段落自然接回一整段 |

@@ -171,6 +171,56 @@ app.get('/api/read', async (req, res) => {
             }
         }
 
+        // 2.3 移除装饰性图标和"只给读屏软件听"的隐藏文本
+        // Readability 把 <div> 写的段落转成 <p> 时，只会把 phrasing content 并进同一段，
+        // 而它的白名单里没有 SVG。路透的股票代码链接正好长这样——
+        // <a>(9988.HK)<svg 新标签页图标><span 视觉隐藏>, opens new tab</span></a>，
+        // 整个 <a> 因为裹着 svg 就不算 phrasing，反倒把一句话截成了三段。
+        // 图标和读屏专用文本在阅读视图里都是多余的，提取前先摘掉，段落自然接得回去。
+        // 放在克隆 pristineDoc 之前：这一步只做减法，兜底路径同样受益。
+        {
+            let removedDecor = 0;
+
+            doc.querySelectorAll('svg').forEach(svg => {
+                // 带语义标题或内嵌位图的当插图留着
+                if (svg.querySelector('title, desc, image')) return;
+
+                const decorative = svg.getAttribute('aria-hidden') === 'true' ||
+                    svg.getAttribute('role') === 'presentation' ||
+                    svg.closest('a');  // 链接里的矢量图基本都是图标
+                if (!decorative) return;
+
+                // 尺寸看得出是插图级别的仍然留着，别误伤正文里真的矢量图
+                const box = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(parseFloat);
+                const size = Math.max(
+                    parseFloat(svg.getAttribute('width')) || 0,
+                    parseFloat(svg.getAttribute('height')) || 0,
+                    box.length === 4 ? Math.max(box[2] || 0, box[3] || 0) : 0
+                );
+                if (size >= 200) return;
+
+                svg.remove();
+                removedDecor++;
+            });
+
+            // 视觉隐藏文本：内联样式把自己 clip 成 1px 的，或者类名直接就叫 sr-only 那一类
+            const HIDDEN_CLASS = /(?:^|[\s_-])(?:sr-only|visually-?hidden|screen-?reader[\w-]*|a11y-hidden|assistive-text)/i;
+            doc.querySelectorAll('[style], [class]').forEach(el => {
+                const style = (el.getAttribute('style') || '').replace(/\s+/g, '');
+                const clipped = /clip-path:inset\(50%\)/i.test(style) ||
+                    /clip:rect\(0(?:px)?[,)]/i.test(style) ||
+                    (/position:absolute/i.test(style) && /width:1px/i.test(style) && /height:1px/i.test(style));
+                if (clipped || HIDDEN_CLASS.test(el.getAttribute('class') || '')) {
+                    el.remove();
+                    removedDecor++;
+                }
+            });
+
+            if (removedDecor > 0) {
+                console.log(`[装饰元素] 移除了 ${removedDecor} 个图标/读屏专用文本`);
+            }
+        }
+
         // 留一份未经预处理的副本作为兜底：下面的预处理都是启发式的，
         // 在没适配过的站点上有可能把 Readability 引到错误的容器上（正文整段丢失）
         const pristineDoc = doc.cloneNode(true);
