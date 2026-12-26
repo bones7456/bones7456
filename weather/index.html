@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -302,8 +302,25 @@
             white-space: nowrap;
         }
 
-        .help a {
+        .help-footer {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .help a,
+        #langBtn {
+            border: none;
+            background: none;
             color: #6cf;
+            font: inherit;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        /* 中英文都写在页面里，按 <html lang> 只显示一种 */
+        html[lang="en"] [lang="zh-CN"],
+        html[lang="zh-CN"] [lang="en"] {
+            display: none;
         }
 
         .credit-link a {
@@ -504,11 +521,11 @@
         </div>
         
         <div id="loading" class="loading" style="display: none;">
-            加载中...
+            <span lang="en">Loading…</span><span lang="zh-CN">加载中…</span>
         </div>
         
         <div id="errorMessage" class="error-message" style="display: none;">
-            加载失败，请检查网络连接
+            <span lang="en">Failed to load. Check your network.</span><span lang="zh-CN">加载失败，请检查网络</span>
         </div>
     </div>
 
@@ -522,7 +539,7 @@
             <div class="control-buttons">
                 <button id="playBtn" class="control-btn">▶</button>
                 <button id="pauseBtn" class="control-btn" style="display: none;">⏸</button>
-                <button id="historyBtn" class="control-btn" title="查看历史云图">📆</button>
+                <button id="historyBtn" class="control-btn" title="History">📆</button>
             </div>
         </div>
         <div class="slider-container">
@@ -547,24 +564,36 @@
             </label>
         </div>
         <div class="credit-link">
-            <button class="help-btn" popovertarget="help" aria-label="使用说明">?</button>
+            <button class="help-btn" popovertarget="help" aria-label="Help">?</button>
             <a href="https://www.weather.gov.sg" target="_blank" rel="noopener noreferrer">Thanks to: weather.gov.sg</a>
         </div>
         <div class="location-error-message" id="locationErrorMessage">
-            获取位置信息失败，请参考<a href="https://support.google.com/maps/?hl=zh-CN&p=browser_lp" target="_blank" rel="noopener noreferrer">这里</a>。
+            <span lang="en">No location. <a href="https://support.google.com/maps/?hl=en&p=browser_lp" target="_blank" rel="noopener noreferrer">Fix</a></span>
+            <span lang="zh-CN">定位失败，<a href="https://support.google.com/maps/?hl=zh-CN&p=browser_lp" target="_blank" rel="noopener noreferrer">查看解决方法</a></span>
         </div>
     </div>
 
     <div id="help" class="help" popover>
-        <dl>
-            <dt>▶</dt><dd>从头播放当前时间段的云图</dd>
-            <dt>📆</dt><dd>切换历史模式：选日期看全天云图（2025 年 11 月起），再点一次回到最近 2 小时</dd>
-            <dt>勾选框</dt><dd>叠加地铁线、高速公路、地标、城镇</dd>
-            <dt>双指左右滑</dt><dd>调整时间，触摸板也可以</dd>
-            <dt>双指捏合</dt><dd>缩放地图，放大后单指拖动</dd>
-            <dt>横屏上滑</dt><dd>手机上收起浏览器工具栏，下滑恢复；地图放大时用双指</dd>
+        <dl lang="en">
+            <dt>▶</dt><dd>Play</dd>
+            <dt>📆</dt><dd>History by date (since Nov 2025); tap again for last 2 hours</dd>
+            <dt>☑&#xFE0E;</dt><dd>Show MRT, highways, landmarks, towns</dd>
+            <dt>2 fingers ↔&#xFE0E;</dt><dd>Change time (trackpad too)</dd>
+            <dt>Pinch</dt><dd>Zoom, then drag to pan</dd>
+            <dt>Swipe ↑</dt><dd>Landscape: hide browser bars (2 fingers if zoomed)</dd>
         </dl>
-        <a href="https://luy.li/2025/11/20/sg_weather/" target="_blank" rel="noopener">关于这个页面 →</a>
+        <dl lang="zh-CN">
+            <dt>▶</dt><dd>播放</dd>
+            <dt>📆</dt><dd>按日期看历史（2025.11 起），再点回到最近 2 小时</dd>
+            <dt>☑&#xFE0E;</dt><dd>显示地铁、高速、地标、城镇</dd>
+            <dt>双指左右滑</dt><dd>调时间（触摸板也行）</dd>
+            <dt>双指捏合</dt><dd>缩放，放大后可拖动</dd>
+            <dt>横屏上滑</dt><dd>隐藏浏览器栏（放大时用双指）</dd>
+        </dl>
+        <div class="help-footer">
+            <a href="https://luy.li/projects/" target="_blank" rel="noopener"><span lang="en">About</span><span lang="zh-CN">关于</span> →</a>
+            <button id="langBtn"></button>
+        </div>
     </div>
 
     <script>
@@ -1202,6 +1231,21 @@
                 return { x: actualX, y: actualY };
             }
         }
+
+        // 语言：默认跟随浏览器（中文显示中文，其余显示英文），手动切换后记住选择（浏览器禁用存储时只在本次有效）
+        const langBtn = document.getElementById('langBtn');
+        const setLang = (lang) => {
+            document.documentElement.lang = lang;
+            langBtn.textContent = lang === 'en' ? '中文' : 'English';
+        };
+        langBtn.addEventListener('click', () => {
+            const lang = document.documentElement.lang === 'en' ? 'zh-CN' : 'en';
+            setLang(lang);
+            try { localStorage.setItem('sgWeatherLang', lang); } catch {}
+        });
+        let savedLang;
+        try { savedLang = localStorage.getItem('sgWeatherLang'); } catch {}
+        setLang(savedLang || (navigator.language.startsWith('zh') ? 'zh-CN' : 'en'));
 
         // 页面加载完成后初始化
         document.addEventListener('DOMContentLoaded', () => {
