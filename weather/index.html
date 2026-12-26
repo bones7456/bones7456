@@ -38,22 +38,34 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            container-type: size;
             transform-origin: 0 0;
         }
 
-        .base-map {
+        /* 地图画布：底图、叠加层、云图的地理范围完全相同，都铺满它，保证对齐 */
+        .map {
+            position: relative;
+            flex: none;
+            width: min(100cqw, 100cqh * 853 / 479);
+            aspect-ratio: 853 / 479;
+        }
+
+        .map img {
             position: absolute;
             width: 100%;
             height: 100%;
-            object-fit: contain;
+        }
+
+        .base-map {
             z-index: 1;
         }
 
-        .cloud-overlay {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
+        .overlay-image {
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .map .cloud-overlay {
             z-index: 3;
             opacity: 0.5;
         }
@@ -225,15 +237,6 @@
             cursor: pointer;
         }
 
-        .overlay-image {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            z-index: 2;
-            pointer-events: none;
-        }
-
         .user-location {
             position: absolute;
             width: 12px;
@@ -251,6 +254,7 @@
         .credit-link {
             position: relative;
             margin-top: 6px;
+            padding-left: 18px;
             text-align: center;
         }
 
@@ -300,6 +304,12 @@
         .help dt {
             color: #fff;
             white-space: nowrap;
+        }
+
+        .map-credit {
+            margin-bottom: 6px;
+            color: #999;
+            font-size: 11px;
         }
 
         .help-footer {
@@ -511,13 +521,15 @@
 <body>
     <div class="container">
         <div class="map-container">
-            <img id="baseMap" class="base-map" src="https://www.weather.gov.sg/wp-content/themes/wiptheme/assets/img/base-853.png" alt="新加坡底图">
-            <img id="mrtOverlay" class="overlay-image" alt="MRT线路" style="display: none;">
-            <img id="hiwOverlay" class="overlay-image" alt="高速公路" style="display: none;">
-            <img id="ldmkOverlay" class="overlay-image" alt="地标" style="display: none;">
-            <img id="townOverlay" class="overlay-image" alt="城镇" style="display: none;">
-            <img id="cloudOverlay" class="cloud-overlay" alt="云图覆盖层">
-            <div id="userLocation" class="user-location" style="display: none;"></div>
+            <div class="map">
+                <img id="baseMap" class="base-map" src="map/base.svg" alt="新加坡底图">
+                <img id="mrtOverlay" class="overlay-image" alt="MRT线路" style="display: none;">
+                <img id="hiwOverlay" class="overlay-image" alt="高速公路" style="display: none;">
+                <img id="ldmkOverlay" class="overlay-image" alt="地标" style="display: none;">
+                <img id="townOverlay" class="overlay-image" alt="城镇" style="display: none;">
+                <img id="cloudOverlay" class="cloud-overlay" alt="云图覆盖层">
+                <div id="userLocation" class="user-location" style="display: none;"></div>
+            </div>
         </div>
         
         <div id="loading" class="loading" style="display: none;">
@@ -565,7 +577,7 @@
         </div>
         <div class="credit-link">
             <button class="help-btn" popovertarget="help" aria-label="Help">?</button>
-            <a href="https://www.weather.gov.sg" target="_blank" rel="noopener noreferrer">Thanks to: weather.gov.sg</a>
+            <a href="https://www.weather.gov.sg" target="_blank" rel="noopener noreferrer">Thanks to: weather.gov.sg</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">, © OpenStreetMap</a>
         </div>
         <div class="location-error-message" id="locationErrorMessage">
             <span lang="en">No location. <a href="https://support.google.com/maps/?hl=en&p=browser_lp" target="_blank" rel="noopener noreferrer">Fix</a></span>
@@ -590,6 +602,7 @@
             <dt>双指捏合</dt><dd>缩放，放大后可拖动</dd>
             <dt>横屏上滑</dt><dd>隐藏浏览器栏（放大时用双指）</dd>
         </dl>
+        <p class="map-credit">Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors; <a href="https://data.gov.sg/datasets/d_2cc750190544007400b2cfd5d7f53209/view" target="_blank" rel="noopener">URA</a> (<a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener">SODL</a>)</p>
         <div class="help-footer">
             <a href="https://luy.li/projects/" target="_blank" rel="noopener"><span lang="en">About</span><span lang="zh-CN">关于</span> →</a>
             <button id="langBtn"></button>
@@ -600,7 +613,7 @@
         class WeatherMap {
             constructor() {
                 this.baseMap = document.getElementById('baseMap');
-                this.mapContainer = this.baseMap.parentElement;
+                this.mapContainer = document.querySelector('.map-container');
                 this.mapView = { scale: 1, x: 0, y: 0 }; // 地图的缩放与平移
                 this.cloudOverlay = document.getElementById('cloudOverlay');
                 this.timeSlider = document.getElementById('timeSlider');
@@ -630,12 +643,10 @@
                 // 用户位置元素
                 this.userLocation = document.getElementById('userLocation');
                 
-                // 地图参数
+                // 地图画布的经纬度范围（用 OSM 海岸线拟合气象局底图得到，误差约 50 米）
                 this.mapBounds = {
-                    topLeft: { lat: 1.477355, lng: 103.555426 },
-                    bottomRight: { lat: 1.158784, lng: 104.132921 },
-                    width: 853,
-                    height: 479
+                    topLeft: { lat: 1.478123, lng: 103.554239 },
+                    bottomRight: { lat: 1.152559, lng: 104.134036 }
                 };
                 
                 this.isPlaying = false;
@@ -692,19 +703,19 @@
 
                 // 叠加层复选框事件
                 this.mrtCheckbox.addEventListener('change', () => {
-                    this.toggleOverlay(this.mrtOverlay, this.mrtCheckbox.checked, 'https://www.weather.gov.sg/wp-content/themes/wiptheme/images/MRT.png');
+                    this.toggleOverlay(this.mrtOverlay, this.mrtCheckbox.checked, 'map/mrt.svg');
                 });
 
                 this.hiwCheckbox.addEventListener('change', () => {
-                    this.toggleOverlay(this.hiwOverlay, this.hiwCheckbox.checked, 'https://www.weather.gov.sg/wp-content/themes/wiptheme/images/expressway.png');
+                    this.toggleOverlay(this.hiwOverlay, this.hiwCheckbox.checked, 'map/expressway.svg');
                 });
 
                 this.ldmkCheckbox.addEventListener('change', () => {
-                    this.toggleOverlay(this.ldmkOverlay, this.ldmkCheckbox.checked, 'https://www.weather.gov.sg/wp-content/themes/wiptheme/images/Landmarks.png');
+                    this.toggleOverlay(this.ldmkOverlay, this.ldmkCheckbox.checked, 'map/landmarks.svg');
                 });
 
                 this.townCheckbox.addEventListener('change', () => {
-                    this.toggleOverlay(this.townOverlay, this.townCheckbox.checked, 'https://www.weather.gov.sg/wp-content/themes/wiptheme/images/SG-Township.png');
+                    this.toggleOverlay(this.townOverlay, this.townCheckbox.checked, 'map/town.svg');
                 });
 
                 // 处理图片加载错误
@@ -716,11 +727,8 @@
                     this.hideLoading();
                 });
 
-                // 监听窗口大小变化，重新计算用户位置
-                window.addEventListener('resize', () => {
-                    this.setMapView(this.mapView);
-                    this.updateUserLocationPosition();
-                });
+                // 窗口大小变化后，重新限制地图的平移范围
+                window.addEventListener('resize', () => this.setMapView(this.mapView));
             }
 
             // 双指左右滑动（触摸板 / 触摸屏）视为拖动时间轴；触摸屏上双指捏合缩放地图，放大后单指平移
@@ -1170,9 +1178,10 @@
 
                 // 检查用户是否在地图范围内
                 if (this.isUserInMapBounds()) {
-                    const position = this.convertLatLngToPixel(this.userPosition.lat, this.userPosition.lng);
-                    this.userLocation.style.left = position.x + 'px';
-                    this.userLocation.style.top = position.y + 'px';
+                    const { lat, lng } = this.userPosition;
+                    const { topLeft, bottomRight } = this.mapBounds;
+                    this.userLocation.style.left = (lng - topLeft.lng) / (bottomRight.lng - topLeft.lng) * 100 + '%';
+                    this.userLocation.style.top = (topLeft.lat - lat) / (topLeft.lat - bottomRight.lat) * 100 + '%';
                     this.userLocation.style.display = 'block';
                 } else {
                     this.userLocation.style.display = 'none';
@@ -1186,49 +1195,6 @@
                 
                 return lat >= bottomRight.lat && lat <= topLeft.lat &&
                        lng >= topLeft.lng && lng <= bottomRight.lng;
-            }
-
-            // 将经纬度转换为像素坐标
-            convertLatLngToPixel(lat, lng) {
-                const { topLeft, bottomRight, width, height } = this.mapBounds;
-                
-                // 计算在地图原始尺寸中的相对位置
-                const latRatio = (topLeft.lat - lat) / (topLeft.lat - bottomRight.lat);
-                const lngRatio = (lng - topLeft.lng) / (bottomRight.lng - topLeft.lng);
-                
-                const originalX = lngRatio * width;
-                const originalY = latRatio * height;
-                
-                // 获取当前底图的实际显示尺寸
-                // 用布局尺寸而不是 getBoundingClientRect，后者会受地图缩放影响
-                const containerRect = {
-                    width: this.mapContainer.clientWidth,
-                    height: this.mapContainer.clientHeight
-                };
-                
-                // 计算底图在容器中的偏移量（考虑object-fit: contain的居中效果）
-                const containerAspect = containerRect.width / containerRect.height;
-                const mapAspect = width / height;
-                
-                let offsetX = 0;
-                let offsetY = 0;
-                let scale = 1;
-                
-                if (containerAspect > mapAspect) {
-                    // 容器更宽，图片在垂直方向填满，水平方向居中
-                    scale = containerRect.height / height;
-                    offsetX = (containerRect.width - width * scale) / 2;
-                } else {
-                    // 容器更高，图片在水平方向填满，垂直方向居中
-                    scale = containerRect.width / width;
-                    offsetY = (containerRect.height - height * scale) / 2;
-                }
-                
-                // 计算在容器中的实际位置
-                const actualX = originalX * scale + offsetX;
-                const actualY = originalY * scale + offsetY;
-                
-                return { x: actualX, y: actualY };
             }
         }
 
