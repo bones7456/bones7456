@@ -249,8 +249,61 @@
         }
 
         .credit-link {
+            position: relative;
             margin-top: 6px;
             text-align: center;
+        }
+
+        .help-btn {
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            width: 15px;
+            height: 15px;
+            border: 1px solid #888;
+            border-radius: 50%;
+            background: none;
+            color: #aaa;
+            font: 10px/13px sans-serif;
+            cursor: pointer;
+        }
+
+        /* 图标小，扩大可点范围 */
+        .help-btn::after {
+            content: '';
+            position: absolute;
+            inset: -8px;
+        }
+
+        .help {
+            margin: auto;
+            width: min(350px, 92%);
+            max-height: calc(100% - 16px);
+            overflow: auto;
+            touch-action: pan-y;
+            padding: 12px 16px;
+            border: 1px solid #444;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.85);
+            color: #ddd;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .help dl {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 5px 12px;
+            margin-bottom: 8px;
+        }
+
+        .help dt {
+            color: #fff;
+            white-space: nowrap;
+        }
+
+        .help a {
+            color: #6cf;
         }
 
         .credit-link a {
@@ -494,11 +547,24 @@
             </label>
         </div>
         <div class="credit-link">
+            <button class="help-btn" popovertarget="help" aria-label="使用说明">?</button>
             <a href="https://www.weather.gov.sg" target="_blank" rel="noopener noreferrer">Thanks to: weather.gov.sg</a>
         </div>
         <div class="location-error-message" id="locationErrorMessage">
             获取位置信息失败，请参考<a href="https://support.google.com/maps/?hl=zh-CN&p=browser_lp" target="_blank" rel="noopener noreferrer">这里</a>。
         </div>
+    </div>
+
+    <div id="help" class="help" popover>
+        <dl>
+            <dt>▶</dt><dd>从头播放当前时间段的云图</dd>
+            <dt>📆</dt><dd>切换历史模式：选日期看全天云图（2025 年 11 月起），再点一次回到最近 2 小时</dd>
+            <dt>勾选框</dt><dd>叠加地铁线、高速公路、地标、城镇</dd>
+            <dt>双指左右滑</dt><dd>调整时间，触摸板也可以</dd>
+            <dt>双指捏合</dt><dd>缩放地图，放大后单指拖动</dd>
+            <dt>横屏上滑</dt><dd>手机上收起浏览器工具栏，下滑恢复；地图放大时用双指</dd>
+        </dl>
+        <a href="https://luy.li/2025/11/20/sg_weather/" target="_blank" rel="noopener">关于这个页面 →</a>
     </div>
 
     <script>
