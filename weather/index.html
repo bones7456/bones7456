@@ -353,6 +353,20 @@
             }
         }
 
+        /* 手机横屏：浏览器的地址栏、标签栏太占地方，而 iPhone 不支持网页全屏 API。
+           让页面可以滚动一点，单指上滑时浏览器就会自动收起它们；body 是 fixed，画面不会跟着滚。
+           从主屏幕图标打开（standalone）时本来就没有这些栏，不需要滚动 */
+        @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) and (display-mode: browser) {
+            html {
+                height: calc(100lvh + 100px);
+                scrollbar-width: none;
+            }
+
+            body {
+                touch-action: pan-y;
+            }
+        }
+
         /* 横屏优化 */
         @media (orientation: landscape) and (max-height: 500px) {
             .time-controls {
@@ -666,7 +680,7 @@
                     }
                 }, { passive: false });
                 window.addEventListener('touchmove', (e) => {
-                    if (e.touches.length === 2) e.preventDefault();
+                    if (e.touches.length === 2 || gesture?.mode === 'pan') e.preventDefault();
                     if (!gesture) return;
 
                     if (gesture.mode === 'pan') {
