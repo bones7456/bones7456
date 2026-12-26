@@ -3,13 +3,14 @@
 // 用法：Scriptable 里新建脚本贴入，先在 App 内运行一次（授权定位），
 //      再长按桌面添加 Scriptable 中号/大号 widget，选本脚本。
 
-const BASE_MAP_URL =
-  "https://www.weather.gov.sg/wp-content/themes/wiptheme/assets/img/base-853.png"
+// 底图由 map/base.svg 导出（Scriptable 不支持 SVG），2 倍分辨率 1706x958
+// Map data © OpenStreetMap contributors
+const BASE_MAP_URL = "https://luy.li/data/w/map/base.png"
 
-// 地图地理范围与原图尺寸（与 index.html 的 mapBounds 一致）
+// 地图地理范围（与 index.html 的 mapBounds 一致）与画布尺寸
 const MAP = {
-  topLat: 1.477355, leftLng: 103.555426,
-  botLat: 1.158784, rightLng: 104.132921,
+  topLat: 1.478123, leftLng: 103.554239,
+  botLat: 1.152559, rightLng: 104.134036,
   width: 853, height: 479,
 }
 
@@ -67,7 +68,7 @@ async function loadLatestCloud() {
   return null
 }
 
-// 经纬度 -> 853x479 原图像素（与 index.html 的 convertLatLngToPixel 一致）
+// 经纬度 -> 853x479 画布坐标
 function latLngToPixel(lat, lng) {
   const latRatio = (MAP.topLat - lat) / (MAP.topLat - MAP.botLat)
   const lngRatio = (lng - MAP.leftLng) / (MAP.rightLng - MAP.leftLng)
