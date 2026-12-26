@@ -15,14 +15,17 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: #000;
             overflow: hidden;
-            height: 100vh;
-            width: 100vw;
+            /* 不用 100vh：iOS Safari 的 100vh 含地址栏占的高度，会让地图偏下并出现滚动条 */
+            position: fixed;
+            inset: 0;
+            /* 禁用浏览器自带的平移/缩放，触摸手势全部由 setupSwipeGestures 处理 */
+            touch-action: none;
         }
 
         .container {
-            position: relative;
-            width: 100vw;
-            height: 100vh;
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -35,6 +38,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            transform-origin: 0 0;
         }
 
         .base-map {
@@ -240,7 +244,8 @@
             z-index: 4;
             pointer-events: none;
             box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-            transform: translate(-50%, -50%);
+            /* 地图放大时圆点保持原大小 */
+            transform: translate(-50%, -50%) scale(calc(1 / var(--map-scale, 1)));
         }
 
         .credit-link {
@@ -486,6 +491,8 @@
         class WeatherMap {
             constructor() {
                 this.baseMap = document.getElementById('baseMap');
+                this.mapContainer = this.baseMap.parentElement;
+                this.mapView = { scale: 1, x: 0, y: 0 }; // 地图的缩放与平移
                 this.cloudOverlay = document.getElementById('cloudOverlay');
                 this.timeSlider = document.getElementById('timeSlider');
                 this.timeDisplay = document.getElementById('timeDisplay');
@@ -556,6 +563,8 @@
                     this.loadWeatherImage();
                 });
 
+                this.setupSwipeGestures();
+
                 this.playBtn.addEventListener('click', () => {
                     this.startPlayback();
                 });
@@ -600,8 +609,114 @@
 
                 // 监听窗口大小变化，重新计算用户位置
                 window.addEventListener('resize', () => {
+                    this.setMapView(this.mapView);
                     this.updateUserLocationPosition();
                 });
+            }
+
+            // 双指左右滑动（触摸板 / 触摸屏）视为拖动时间轴；触摸屏上双指捏合缩放地图，放大后单指平移
+            setupSwipeGestures() {
+                const WHEEL_PX_PER_STEP = 15;
+                const TOUCH_PX_PER_STEP = 20;
+                const MAX_MAP_SCALE = 6;
+
+                // 按步数移动时间轴（自动夹在 min/max 之间）
+                const stepBy = (steps) => {
+                    if (steps === 0) return;
+                    if (this.isPlaying) this.stopPlayback();
+                    const min = parseInt(this.timeSlider.min);
+                    const max = parseInt(this.timeSlider.max);
+                    const next = Math.min(max, Math.max(min, this.currentTimeIndex + steps));
+                    if (next === this.currentTimeIndex) return;
+                    this.currentTimeIndex = next;
+                    this.timeSlider.value = next;
+                    this.updateTimeDisplay();
+                    this.loadWeatherImage();
+                };
+
+                // 触摸板：双指横向滑动产生带 deltaX 的 wheel 事件
+                let wheelAccum = 0;
+                window.addEventListener('wheel', (e) => {
+                    // ctrlKey 为触摸板捏合缩放；纵向为主的滚动不处理
+                    if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+                    e.preventDefault(); // 阻止浏览器的“后退/前进”滑动手势
+                    // 手指向右滑时 deltaX 为负（自然滚动），对应时间前进
+                    wheelAccum -= e.deltaX;
+                    const steps = Math.trunc(wheelAccum / WHEEL_PX_PER_STEP);
+                    wheelAccum -= steps * WHEEL_PX_PER_STEP;
+                    stepBy(steps);
+                }, { passive: false });
+
+                // 触摸屏：iOS 上原生手势一旦开始就拦不住，画面会跟着手指动，
+                // 所以双指手势从一开始就全部拦下，再区分是滑动时间轴还是捏合缩放
+                let gesture = null;
+                const twoFingerState = (touches) => ({
+                    x: (touches[0].clientX + touches[1].clientX) / 2,
+                    y: (touches[0].clientY + touches[1].clientY) / 2,
+                    dist: Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)
+                });
+                window.addEventListener('touchstart', (e) => {
+                    gesture = null;
+                    if (e.touches.length === 2) {
+                        e.preventDefault();
+                        gesture = { ...twoFingerState(e.touches), mode: null, index: this.currentTimeIndex };
+                    } else if (e.touches.length === 1 && this.mapView.scale > 1 && this.mapContainer.contains(e.target)) {
+                        const { clientX: x, clientY: y } = e.touches[0];
+                        gesture = { x, y, mode: 'pan', view: this.mapView };
+                    }
+                }, { passive: false });
+                window.addEventListener('touchmove', (e) => {
+                    if (e.touches.length === 2) e.preventDefault();
+                    if (!gesture) return;
+
+                    if (gesture.mode === 'pan') {
+                        const { clientX, clientY } = e.touches[0];
+                        const { scale, x, y } = gesture.view;
+                        this.setMapView({ scale, x: x + clientX - gesture.x, y: y + clientY - gesture.y });
+                        return;
+                    }
+
+                    if (e.touches.length !== 2) return;
+                    const cur = twoFingerState(e.touches);
+                    const dx = cur.x - gesture.x;
+                    if (!gesture.mode) {
+                        const spread = Math.abs(cur.dist - gesture.dist);
+                        if (spread > 20 && spread > Math.abs(dx)) {
+                            // 两指间距变化为主：捏合缩放，从当前位置起算，避免画面跳一下
+                            gesture = { ...cur, mode: 'pinch', view: this.mapView };
+                        } else if (Math.abs(dx) >= 10 && Math.abs(dx) > spread && Math.abs(dx) > Math.abs(cur.y - gesture.y)) {
+                            gesture.mode = 'swipe';
+                        } else {
+                            return;
+                        }
+                    }
+
+                    if (gesture.mode === 'swipe') {
+                        stepBy(gesture.index + Math.trunc(dx / TOUCH_PX_PER_STEP) - this.currentTimeIndex);
+                    } else {
+                        // 以两指中点为锚点缩放
+                        const { view } = gesture;
+                        const scale = Math.min(MAX_MAP_SCALE, Math.max(1, view.scale * cur.dist / gesture.dist));
+                        this.setMapView({
+                            scale,
+                            x: cur.x - (gesture.x - view.x) * scale / view.scale,
+                            y: cur.y - (gesture.y - view.y) * scale / view.scale
+                        });
+                    }
+                }, { passive: false });
+                const endGesture = () => { gesture = null; };
+                window.addEventListener('touchend', endGesture);
+                window.addEventListener('touchcancel', endGesture);
+            }
+
+            // 设置地图的缩放与平移，平移限制在画面范围内（未放大时固定不动）
+            setMapView({ scale, x, y }) {
+                const { clientWidth: w, clientHeight: h } = this.mapContainer;
+                x = Math.min(0, Math.max(w * (1 - scale), x));
+                y = Math.min(0, Math.max(h * (1 - scale), y));
+                this.mapView = { scale, x, y };
+                this.mapContainer.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+                this.mapContainer.style.setProperty('--map-scale', scale);
             }
 
             // 获取时间范围
@@ -967,9 +1082,12 @@
                 const originalX = lngRatio * width;
                 const originalY = latRatio * height;
                 
-                // 获取当前底图的实际显示尺寸和位置
-                const baseMapRect = this.baseMap.getBoundingClientRect();
-                const containerRect = this.baseMap.parentElement.getBoundingClientRect();
+                // 获取当前底图的实际显示尺寸
+                // 用布局尺寸而不是 getBoundingClientRect，后者会受地图缩放影响
+                const containerRect = {
+                    width: this.mapContainer.clientWidth,
+                    height: this.mapContainer.clientHeight
+                };
                 
                 // 计算底图在容器中的偏移量（考虑object-fit: contain的居中效果）
                 const containerAspect = containerRect.width / containerRect.height;
