@@ -1151,6 +1151,8 @@
                     if (!overlayElement.src) {
                         overlayElement.src = imageUrl;
                     }
+                    // 后勾选的叠加层放在其他叠加层上面，但始终在云图下面
+                    this.cloudOverlay.before(overlayElement);
                     overlayElement.style.display = 'block';
                 } else {
                     overlayElement.style.display = 'none';
