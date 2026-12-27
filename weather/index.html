@@ -669,6 +669,23 @@
                 this.loadCurrentWeather();
                 this.updateTimeDisplay();
                 this.getUserLocation();
+                this.setupAutoRefresh();
+            }
+
+            // 实时模式下自动走到最新时间：前台每 5 分钟一次；从后台切回来时，距上次已满 5 分钟也刷新
+            setupAutoRefresh() {
+                const AUTO_REFRESH_MS = 5 * 60 * 1000;
+                const check = () => {
+                    // 看历史、播放中不打断；后台时浏览器会暂停计时器，切回来由 visibilitychange 补上
+                    if (document.hidden || this.isHistoryMode || this.isPlaying) return;
+                    if (Date.now() - this.lastRefresh < AUTO_REFRESH_MS) return;
+                    this.datePicker.max = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
+                    this.loadCurrentWeather();
+                    this.updateTimeDisplay();
+                };
+                setInterval(check, 15 * 1000);
+                document.addEventListener('visibilitychange', check);
+                window.addEventListener('pageshow', check); // 从往返缓存恢复时不触发 visibilitychange
             }
 
             setupEventListeners() {
@@ -965,6 +982,7 @@
 
             // 加载当前天气
             loadCurrentWeather() {
+                this.lastRefresh = Date.now();
                 // 实时模式：过去2小时共25个时间点（索引0-24）
                 this.timeSlider.min = 0;
                 this.timeSlider.max = 24;
