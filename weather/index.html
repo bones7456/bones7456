@@ -437,6 +437,8 @@
             }
 
             body {
+                /* body 的 overflow: hidden 会作用到整个页面：iOS 27.2 上仍能滚动，27.3.1 上就完全滚不动了 */
+                overflow: visible;
                 touch-action: pan-y;
             }
         }
