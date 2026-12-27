@@ -22,6 +22,7 @@ CLIP=380,200,120,90 node render.mjs /tmp/city.png 900 675 1 ../base.svg ../mrt.s
 | `overlays.py` | 地铁、高速、地标、市镇 4 个叠加层，标注位置都在这里 |
 | `fit.py` | 反推底图的经纬度范围，平时不用跑 |
 | `render.mjs` | 用 Chrome 把 SVG 叠起来截图 |
+| `reclamation/` | 博客里的填海动图，单独一套，见里面的 README |
 
 注意：
 
