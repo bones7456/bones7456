@@ -84,9 +84,10 @@ for k,g in E.items():
         d=rest.distance(Point(c))
         if n==1 and .3<d<16:
             q=rest.interpolate(rest.project(Point(c))) if rest.geom_type=='LineString' else min((l.interpolate(l.project(Point(c))) for l in lines(rest)),key=lambda q:q.distance(Point(c)))
-            gap.append(LineString([c,q])); print('  接缝',k,[round(v) for v in c],round(d,1))
-allx=linemerge(unary_union([*E.values(),*gap])).simplify(.12)
-body=f'<path fill="none" stroke="#fb9a1c" stroke-width="24" d="{lpath(allx)}"/>'
+            gap.append((k,LineString([c,q]))); print('  接缝',k,[round(v) for v in c],round(d,1))
+# 每条高速一种颜色，路牌底色和路一致
+EC=dict(AYE='#d18f00',BKE='#2e9d48',CTE='#8b5a2b',ECP='#7b3fa0',KJE='#6aa63a',KPE='#00897b',MCE='#e8590c',PIE='#d62828',SLE='#1d3f94',TPE='#1e9fd9')
+body=''.join(f'<path fill="none" stroke="{EC[k]}" stroke-width="24" d="{lpath(linemerge(unary_union([g,*(l for j,l in gap if j==k)])).simplify(.12))}"/>' for k,g in E.items())
 T=[];B=[]; BW,BH=26,13
 def shield(k,x,y):  # 吸附到该条高速上最近的点
     g=E[k]; q=min((l.interpolate(l.project(Point(x,y))) for l in lines(g)),key=lambda q:q.distance(Point(x,y))); x,y=q.x,q.y
@@ -103,8 +104,9 @@ xl('AYE',318,256,313,278,['Ayer Rajah','Expressway'],'end')
 xl('ECP',550,253,556,272,['East Coast','Parkway'])
 xl('MCE',462,298,480,304,['Marina Coastal','Expressway'])
 for k,x,y in (('PIE',181,204),('PIE',287,205),('PIE',540,215),('AYE',205,229),('CTE',449,155),('TPE',478,113)): shield(k,x,y)
-sh=''.join(f'M{(x-BW/2)*S:.0f} {(y-BH/2)*S:.0f}h{BW*S}v{BH*S}h-{BW*S}z' for _,x,y in B)
-sh=f'<path fill="#b45309" stroke="#fff" stroke-width="22" d="{sh}"/><path fill="#b45309" stroke="#b45309" stroke-width="10" d="{sh}"/><g fill="#fff" font-size="100" font-weight="700" text-anchor="middle">'+''.join(f'<text x="{x*S:.0f}" y="{(y+3.6)*S:.0f}">{k}</text>' for k,x,y in B)+'</g>'
+rect=lambda x,y:f'M{(x-BW/2)*S:.0f} {(y-BH/2)*S:.0f}h{BW*S}v{BH*S}h-{BW*S}z'
+sh=f'<path fill="#fff" stroke="#fff" stroke-width="22" d="{"".join(rect(x,y) for _,x,y in B)}"/>'+''.join(f'<path fill="{EC[k]}" stroke="{EC[k]}" stroke-width="10" d="{"".join(rect(x,y) for j,x,y in B if j==k)}"/>' for k in NAMES)
+sh+=f'<g fill="#fff" font-size="100" font-weight="700" text-anchor="middle">'+''.join(f'<text x="{x*S:.0f}" y="{(y+3.6)*S:.0f}">{k}</text>' for k,x,y in B)+'</g>'
 svg('expressway',body+'<g font-size="108">'+halo(T)+'</g>'+sh)
 
 # ---- 地标 ----
